@@ -13,20 +13,20 @@ export default function StudentDashboard() {
   const [busyId, setBusyId] = useState('');
   const [loading, setLoading] = useState(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [courseConfig,setCourseConfig]=useState<any[]>([]);\n  const [finalResult,setFinalResult]=useState<any|null>(null);
+  const [finalResult,setFinalResult]=useState<any|null>(null);
   const supabase = createClient();
   async function load() {
     setLoading(true);
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { window.location.replace('/'); return; }
-    const [{ data: p }, { data: s }, { data: allSessions }, { data: r }, { data: settings }, { data: finals }] = await Promise.all([
+    const [{ data: p }, { data: s }, { data: r }, { data: finals }] = await Promise.all([
       supabase.from('profiles').select('full_name, matric_no, email,level,approval_status').eq('id', auth.user.id).maybeSingle(),
       supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open').eq('is_open', true).order('starts_at'),
       supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open').order('ends_at'),
       supabase.from('attendance_records').select('id, checked_in_at, session_id, attendance_sessions(title, course_code)').eq('student_id', auth.user.id).order('checked_in_at', { ascending: false }).limit(1000),
-      supabase.from('courses').select('id,course_code,course_title,expected_classes,level').eq('active',true),\n      supabase.from('final_attendance_results').select('attended,held,percentage,closure_id,semester_closures(academic_session,semester,closed_at)').eq('student_id',auth.user.id).order('closure_id',{ascending:false}).limit(1).maybeSingle()
+      supabase.from('final_attendance_results').select('attended,held,percentage,closure_id,semester_closures(academic_session,semester,closed_at)').eq('student_id',auth.user.id).order('closure_id',{ascending:false}).limit(1).maybeSingle()
     ]);
-    setProfile(p as Profile | null); setSessions((s ?? []) as Session[]); setCourseSessions((allSessions ?? []) as Session[]); setRecords((r ?? []) as unknown as RecordRow[]); setCourseConfig((settings??[]) as any[]); setFinalResult(finals??null); setLoading(false);
+    setProfile(p as Profile | null); setSessions((s ?? []) as Session[]); setRecords((r ?? []) as unknown as RecordRow[]); setFinalResult(finals??null); setLoading(false);
   }
   useEffect(() => { void load(); const timer = window.setInterval(() => setNowMs(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   function distanceMetres(lat1:number,lon1:number,lat2:number,lon2:number){const rad=(v:number)=>v*Math.PI/180;const dLat=rad(lat2-lat1),dLon=rad(lon2-lon1);const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;return 6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
@@ -118,20 +118,6 @@ export default function StudentDashboard() {
       setBusyId('');
     }
   }
-  const normalizeCourseCode = (value?: string | null) => (value || 'Unassigned').trim().replace(/\\s+/g, ' ').toUpperCase();
-  const courseTotals = courseSessions
-    .filter(s => new Date(s.ends_at).getTime() <= Date.now())
-    .reduce((groups, s) => {
-      const code = normalizeCourseCode(s.course_code);
-      groups[code] = (groups[code] || 0) + 1;
-      return groups;
-    }, {} as Record<string, number>);
-  const courseAttendance = records.reduce((groups, row) => {
-    const code = normalizeCourseCode(row.attendance_sessions?.course_code);
-    groups[code] = (groups[code] || 0) + 1;
-    return groups;
-  }, {} as Record<string, number>);
-  const totalClasses=courseConfig.filter(c=>c.level===profile?.level).reduce((n,c)=>n+Number(c.expected_classes),0); const attendancePercent = totalClasses?Math.min(100,Math.round((records.length/totalClasses)*100)):0;
   async function signOut() { await supabase.auth.signOut(); window.location.replace('/'); }
   if (loading) return <main className="dashboardShell"><div className="dashLoading">Loading your student portal…</div></main>;
   return <main className="dashboardShell">
