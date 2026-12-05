@@ -84,7 +84,7 @@ export default function StudentDashboard() {
     try {
       const selectedSession = sessions.find(session => session.id === sessionId);
       const sessionRadiusM = Number(selectedSession?.radius_m ?? 100);
-      const requiredAccuracyM = Math.max(10, Math.min(35, Math.round(sessionRadiusM * 0.4)));
+      const requiredAccuracyM = Math.max(1, Math.min(35, Math.round(sessionRadiusM * 0.4)));
       const bestFix = await getBestLocation(requiredAccuracyM);
       setNotice(`GPS reading received (±${Math.round(bestFix.accuracy)} m). Checking the classroom zone…`);
       const { error } = await supabase.rpc('student_check_in', {
