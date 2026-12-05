@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" fill="none">
+<defs>
+ <radialGradient id="nucleus"><stop stop-color="#f4ffcf"/><stop offset=".28" stop-color="#b8f36b"/><stop offset=".7" stop-color="#4aa77c"/><stop offset="1" stop-color="#174c43"/></radialGradient>
+ <radialGradient id="electron"><stop stop-color="#fff"/><stop offset=".35" stop-color="#b8f36b"/><stop offset="1" stop-color="#58d8cf"/></radialGradient>
+ <linearGradient id="bond" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b8f36b"/><stop offset="1" stop-color="#4fc6bd"/></linearGradient>
+ <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g opacity=".23" stroke="#8bdcaa" stroke-width="2">
+ <g transform="translate(170 170)"><path d="M0-54 47-27 47 27 0 54-47 27-47-27Z M0-54V-92 M47-27 83-48 M-47 27-82 48"/><circle cy="-92" r="7" fill="#8bdcaa"/><circle cx="83" cy="-48" r="7" fill="#8bdcaa"/></g>
+ <g transform="translate(1240 680)"><path d="M0-58 50-29 50 29 0 58-50 29-50-29Z M0-58V-100 M50-29 91-52 M-50 29-91 52"/><circle cy="-100" r="7" fill="#8bdcaa"/><circle cx="91" cy="-52" r="7" fill="#8bdcaa"/></g>
+ <g transform="translate(1180 170) scale(.72)"><path d="M0-58 50-29 50 29 0 58-50 29-50-29Z M0-58V-100 M50-29 91-52 M-50 29-91 52"/></g>
+ <g transform="translate(240 700) scale(.68)"><path d="M0-58 50-29 50 29 0 58-50 29-50-29Z M0-58V-100 M50-29 91-52 M-50 29-91 52"/></g>
+</g>
+<g opacity=".14" stroke="#b8f36b" stroke-width="1.5"><path d="M80 430h90m-45-45v90M1280 360h80m-40-40v80M560 100h65m-32-32v64"/></g>
+<!-- Central atom -->
+<g transform="translate(720 450)">
+ <circle r="42" fill="#b8f36b" opacity=".07" filter="url(#glow)"/>
+ <circle r="25" fill="url(#nucleus)" filter="url(#glow)"/>
+ <circle cx="-8" cy="-9" r="7" fill="#fff" opacity=".6"/>
+ <g stroke="#80e5d1" stroke-width="2.2" opacity=".78">
+  <ellipse rx="255" ry="94" transform="rotate(-28)"/>
+  <ellipse rx="255" ry="94" transform="rotate(32)"/>
+  <ellipse rx="255" ry="94" transform="rotate(90)"/>
+ </g>
+ <g transform="rotate(-28)"><g><circle cx="255" cy="0" r="10" fill="url(#electron)" filter="url(#glow)"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="8s" repeatCount="indefinite"/></g></g>
+ <g transform="rotate(32)"><g><circle cx="255" cy="0" r="9" fill="url(#electron)" filter="url(#glow)"/><animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="11s" repeatCount="indefinite"/></g></g>
+ <g transform="rotate(90)"><g><circle cx="255" cy="0" r="8" fill="url(#electron)" filter="url(#glow)"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="14s" repeatCount="indefinite"/></g></g>
+ <circle r="4" fill="#eaffcf" opacity=".8"/>
+</g>
+<g opacity=".24" fill="#b8f36b" font-family="monospace" font-size="18"><text x="90" y="570">C₆H₆</text><text x="1120" y="300">H₂O</text><text x="1060" y="790">Na⁺ · Cl⁻</text><text x="340" y="820">π bonds</text></g>
+</svg>
