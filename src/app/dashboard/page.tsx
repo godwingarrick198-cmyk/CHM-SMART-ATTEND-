@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 type Profile = { full_name: string; matric_no: string; email: string; level:number; approval_status:string };
-type Session = { id: string; title: string; course_code: string; course_id:string; level:number; starts_at: string; ends_at: string; is_open: boolean };
+type Session = { id: string; title: string; course_code: string; course_id:string; level:number; starts_at: string; ends_at: string; is_open: boolean; latitude:number|null; longitude:number|null; radius_m:number|null };
 type RecordRow = { id: string; checked_in_at: string; session_id: string; attendance_sessions?: { title: string; course_code: string } | null };
 export default function StudentDashboard() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -21,8 +21,8 @@ export default function StudentDashboard() {
     if (!auth.user) { window.location.replace('/'); return; }
     const [{ data: p, error: profileError }, { data: s, error: sessionsError }, { data: allSessions }, { data: recordsData }, { data: finals }] = await Promise.all([
       supabase.from('profiles').select('full_name, matric_no, email,level,approval_status').eq('id', auth.user.id).maybeSingle(),
-      supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open').eq('is_open', true).order('starts_at'),
-      supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open').order('ends_at'),
+      supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open,latitude,longitude,radius_m').eq('is_open', true).order('starts_at'),
+      supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open,latitude,longitude,radius_m').order('ends_at'),
       supabase.from('attendance_records').select('id, checked_in_at, session_id, attendance_sessions(title, course_code)').eq('student_id', auth.user.id).order('checked_in_at', { ascending: false }).limit(1000),
       supabase.from('final_attendance_results').select('attended,held,percentage,closure_id,semester_closures(academic_session,semester,closed_at)').eq('student_id',auth.user.id)
     ]);
@@ -40,7 +40,7 @@ export default function StudentDashboard() {
     }
 
     type LocationFix = { latitude: number; longitude: number; accuracy: number; timestamp: number };
-    const getBestLocation = () => new Promise<LocationFix>((resolve, reject) => {
+    const getBestLocation = (requiredAccuracyM: number) => new Promise<LocationFix>((resolve, reject) => {
       let bestFix: LocationFix | null = null;
       let validReadings = 0;
       let watchId: number | null = null;
@@ -51,9 +51,9 @@ export default function StudentDashboard() {
         if (watchId !== null) navigator.geolocation.clearWatch(watchId);
         window.clearTimeout(timer);
         if (error) reject(error);
-        else if (bestFix && bestFix.accuracy <= 500) resolve(bestFix);
+        else if (bestFix && bestFix.accuracy <= requiredAccuracyM) resolve(bestFix);
         else reject(new Error(bestFix
-          ? `GPS accuracy is currently ±${Math.round(bestFix.accuracy)} m. Try again for a more precise reading, or move to a clearer view of the sky.`
+          ? `Your phone's GPS reading is ±${Math.round(bestFix.accuracy)} m. This session needs ±${requiredAccuracyM} m accuracy or better to verify the classroom zone. Turn on Precise location for Chrome and Google Location Accuracy, then retry near an open area.`
           : 'Your phone could not return a GPS reading. Turn on Location and retry.'));
       };
       const timer = window.setTimeout(() => finish(), 30000);
@@ -70,7 +70,7 @@ export default function StudentDashboard() {
         validReadings += 1;
         if (!bestFix || fix.accuracy < bestFix.accuracy) bestFix = fix;
         setNotice(`Getting a stable GPS reading… best accuracy ±${Math.round(bestFix.accuracy)} m (${validReadings} readings).`);
-        if (validReadings >= 4 && bestFix.accuracy <= 500) finish();
+        if (validReadings >= 4 && bestFix.accuracy <= requiredAccuracyM) finish();
       }, error => {
         const message = error.code === error.PERMISSION_DENIED
           ? 'Location permission is blocked. Allow location for this site in Chrome settings.'
@@ -82,7 +82,10 @@ export default function StudentDashboard() {
     });
 
     try {
-      const bestFix = await getBestLocation();
+      const selectedSession = sessions.find(session => session.id === sessionId);
+      const sessionRadiusM = Number(selectedSession?.radius_m ?? 100);
+      const requiredAccuracyM = Math.max(10, Math.min(35, Math.round(sessionRadiusM * 0.4)));
+      const bestFix = await getBestLocation(requiredAccuracyM);
       setNotice(`GPS reading received (±${Math.round(bestFix.accuracy)} m). Checking the classroom zone…`);
       const { error } = await supabase.rpc('student_check_in', {
         p_session_id: sessionId,
@@ -94,7 +97,12 @@ export default function StudentDashboard() {
       setNotice(`Attendance recorded successfully. Best GPS accuracy: ±${Math.round(bestFix.accuracy)} m.`);
       await load();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'Check-in failed.');
+      const message = e instanceof Error
+        ? e.message
+        : typeof e === 'object' && e !== null && 'message' in e && typeof (e as { message?: unknown }).message === 'string'
+          ? (e as { message: string }).message
+          : 'The check-in request could not be completed. Please retry.';
+      setNotice(message);
     } finally {
       setBusyId('');
     }
