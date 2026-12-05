@@ -32,7 +32,7 @@ export default function StudentDashboard() {
   function distanceMetres(lat1:number,lon1:number,lat2:number,lon2:number){const rad=(v:number)=>v*Math.PI/180;const dLat=rad(lat2-lat1),dLon=rad(lon2-lon1);const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;return 6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
   async function checkIn(sessionId: string) {
     setBusyId(sessionId);
-    setNotice('Finding your most accurate GPS location… Keep your phone still for a few seconds.');
+    setNotice('Finding your most accurate device location… Keep your phone still for a few seconds.');
     if (!navigator.geolocation) {
       setNotice('Your browser does not support GPS location.');
       setBusyId('');
@@ -49,14 +49,19 @@ export default function StudentDashboard() {
         settled = true;
         if (watchId !== null) navigator.geolocation.clearWatch(watchId);
         window.clearTimeout(timer);
-        if (fixes.length === 0) {
-          reject(new Error('Your phone could not determine your location. Turn on Location/GPS, move somewhere with a clearer signal, and try again.'));
+        fixes.sort((a, b) => a.accuracy - b.accuracy);
+        const best = fixes[0];
+        if (!best) {
+          reject(new Error('Your device could not obtain a fresh location. Turn on Location/GPS and retry in a clear outdoor area.'));
           return;
         }
-        fixes.sort((a, b) => a.accuracy - b.accuracy);
-        resolve(fixes[0]);
+        if (best.accuracy > 25) {
+          reject(new Error('Your device location is not precise enough yet (±' + Math.round(best.accuracy) + ' m). Attendance requires 25 m accuracy or better. Move to a clearer area and retry.'));
+          return;
+        }
+        resolve(best);
       };
-      const timer = window.setTimeout(finish, 10000);
+      const timer = window.setTimeout(finish, 15000);
       try {
         watchId = navigator.geolocation.watchPosition(
           position => {
@@ -68,36 +73,29 @@ export default function StudentDashboard() {
             };
             if (Number.isFinite(fix.latitude) && Number.isFinite(fix.longitude) &&
                 Number.isFinite(fix.accuracy) && fix.accuracy > 0 &&
-                Date.now() - fix.timestamp < 15000) {
+                Date.now() - fix.timestamp < 10000) {
               fixes.push(fix);
             }
-            // Collect several fresh readings, then use the one with the smallest
-            // reported uncertainty. The database remains the authority on the geofence.
-            if (fixes.length >= 4) finish();
+            if (fixes.length >= 3 && Math.min(...fixes.map(item => item.accuracy)) <= 10) finish();
           },
           error => {
-            if (fixes.length > 0) finish();
-            else if (error.code === error.PERMISSION_DENIED) {
-              if (!settled) {
-                settled = true;
-                if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-                window.clearTimeout(timer);
-                reject(new Error('Location access was blocked. Allow location for chm-smart-attend.vercel.app in Chrome site settings, and make sure phone Location is turned on.'));
-              }
-            } else if (error.code === error.TIMEOUT && fixes.length === 0) {
-              if (!settled) {
-                settled = true;
-                if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-                window.clearTimeout(timer);
-                reject(new Error('Location lookup timed out. Turn on phone Location/GPS and try again.'));
-              }
+            if (error.code === error.PERMISSION_DENIED && !settled) {
+              settled = true;
+              if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+              window.clearTimeout(timer);
+              reject(new Error('Device location permission was denied. Allow location for chm-smart-attend.vercel.app in Chrome site settings and turn on phone Location.'));
+            } else if (error.code === error.POSITION_UNAVAILABLE && fixes.length === 0 && !settled) {
+              settled = true;
+              if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+              window.clearTimeout(timer);
+              reject(new Error('Your device location is unavailable. Turn on Location/GPS and retry.'));
             }
           },
-          { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
         );
       } catch {
         window.clearTimeout(timer);
-        reject(new Error('Could not start GPS location. Check your browser permissions and try again.'));
+        reject(new Error('Could not start device location. Check browser location permissions and try again.'));
       }
     });
 
@@ -107,7 +105,8 @@ export default function StudentDashboard() {
       const { error } = await supabase.rpc('student_check_in', {
         p_session_id: sessionId,
         p_latitude: bestFix.latitude,
-        p_longitude: bestFix.longitude
+        p_longitude: bestFix.longitude,
+        p_accuracy_m: bestFix.accuracy
       });
       if (error) throw error;
       setNotice(`Attendance recorded successfully. Used your best GPS reading (about ±${Math.round(bestFix.accuracy)} metres).`);
