@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1200" viewBox="0 0 1800 1200" fill="none">
+<defs>
+ <radialGradient id="atomA" cx="30%" cy="25%" r="75%"><stop stop-color="#E8FFF5"/><stop offset=".18" stop-color="#8BE8D0"/><stop offset=".55" stop-color="#168F83"/><stop offset="1" stop-color="#063B3A"/></radialGradient>
+ <radialGradient id="atomB" cx="28%" cy="22%" r="78%"><stop stop-color="#F4FBFF"/><stop offset=".2" stop-color="#9BD7FF"/><stop offset=".58" stop-color="#2876B6"/><stop offset="1" stop-color="#102E5D"/></radialGradient>
+ <radialGradient id="atomC" cx="28%" cy="20%" r="80%"><stop stop-color="#FFFFE9"/><stop offset=".2" stop-color="#D9F58D"/><stop offset=".58" stop-color="#83B73D"/><stop offset="1" stop-color="#31501E"/></radialGradient>
+ <linearGradient id="bond" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#D7FFF2" stop-opacity=".9"/><stop offset=".45" stop-color="#55B7A4" stop-opacity=".65"/><stop offset="1" stop-color="#173E48" stop-opacity=".35"/></linearGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#B7F5E7" stop-opacity=".28"/><stop offset=".45" stop-color="#48A99B" stop-opacity=".08"/><stop offset="1" stop-color="#8BDFFF" stop-opacity=".2"/></linearGradient>
+ <filter id="shadow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur in="SourceAlpha" stdDeviation="13"/><feOffset dy="16"/><feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="18"/></filter>
+ <g id="atom"><circle r="30" fill="#37C9B2" opacity=".12" filter="url(#glow)"/><circle r="24" fill="url(#atomA)" stroke="#C8FFF0" stroke-opacity=".45"/><ellipse cx="-7" cy="-11" rx="8" ry="4" fill="#FFF" opacity=".55" transform="rotate(-32 -7 -11)"/></g>
+ <g id="atomBlue"><circle r="29" fill="#57B7F5" opacity=".14" filter="url(#glow)"/><circle r="23" fill="url(#atomB)" stroke="#D4EDFF" stroke-opacity=".5"/><ellipse cx="-7" cy="-10" rx="8" ry="4" fill="#FFF" opacity=".55" transform="rotate(-32 -7 -10)"/></g>
+ <g id="atomGreen"><circle r="26" fill="#B8F36B" opacity=".12" filter="url(#glow)"/><circle r="20" fill="url(#atomC)" stroke="#F0FFD4" stroke-opacity=".5"/><ellipse cx="-6" cy="-9" rx="7" ry="3.5" fill="#FFF" opacity=".5" transform="rotate(-32 -6 -9)"/></g>
+</defs>
+<!-- Left molecular cluster -->
+<g opacity=".9" filter="url(#shadow)">
+ <g stroke="url(#bond)" stroke-width="13" stroke-linecap="round"><path d="M140 245 260 170 390 245 510 170 630 245"/><path d="M260 170 270 315 390 390 510 315 510 170"/><path d="M390 245 390 390 510 470"/></g>
+ <use href="#atom" x="140" y="245"/><use href="#atomBlue" x="260" y="170"/><use href="#atomGreen" x="390" y="245"/><use href="#atomBlue" x="510" y="170"/><use href="#atom" x="630" y="245"/><use href="#atomGreen" x="270" y="315"/><use href="#atomBlue" x="390" y="390"/><use href="#atom" x="510" y="315"/><use href="#atomGreen" x="510" y="470"/>
+</g>
+<!-- Benzene / aromatic structure -->
+<g transform="translate(230 690)" opacity=".76" filter="url(#shadow)">
+ <path d="M0 -110 95 -55 95 55 0 110 -95 55 -95 -55Z" stroke="#8EE8D6" stroke-width="10" stroke-opacity=".6"/>
+ <path d="M-62 -55 0 -90 62 -55 M62 55 0 90 -62 55" stroke="#A6E8F1" stroke-width="5" stroke-opacity=".55"/>
+ <use href="#atomBlue" x="0" y="-110"/><use href="#atom" x="95" y="-55"/><use href="#atomGreen" x="95" y="55"/><use href="#atomBlue" x="0" y="110"/><use href="#atom" x="-95" y="55"/><use href="#atomGreen" x="-95" y="-55"/>
+</g>
+<!-- Right protein-like molecular cluster -->
+<g opacity=".9" filter="url(#shadow)">
+ <g stroke="url(#bond)" stroke-width="12" stroke-linecap="round"><path d="M1190 190 1310 115 1440 190 1560 115 1680 190"/><path d="M1310 115 1320 265 1440 340 1560 265 1560 115"/><path d="M1440 190 1440 340 1560 415 1680 340"/></g>
+ <use href="#atomBlue" x="1190" y="190"/><use href="#atom" x="1310" y="115"/><use href="#atomGreen" x="1440" y="190"/><use href="#atomBlue" x="1560" y="115"/><use href="#atom" x="1680" y="190"/><use href="#atomGreen" x="1320" y="265"/><use href="#atomBlue" x="1440" y="340"/><use href="#atom" x="1560" y="265"/><use href="#atomGreen" x="1560" y="415"/><use href="#atomBlue" x="1680" y="340"/>
+</g>
+<!-- Glass flask illustration -->
+<g transform="translate(1450 760)" opacity=".62" filter="url(#shadow)">
+ <path d="M-42 -160h84v95l105 195q16 31-20 31h-206q-36 0-20-31L-42 -65v-95Z" fill="url(#glass)" stroke="#8DE8D7" stroke-width="5"/>
+ <path d="M-75 55q75 25 150 0l55 91q8 15-14 15h-232q-22 0-14-15l55-91Z" fill="#48C7B0" fill-opacity=".18"/>
+ <path d="M-42 -160h84M-42 -65h84" stroke="#B7F5E7" stroke-width="5" stroke-linecap="round"/>
+ <circle cx="-18" cy="65" r="9" fill="#B8F36B" opacity=".8"/><circle cx="27" cy="105" r="6" fill="#B8F36B" opacity=".8"/><circle cx="2" cy="28" r="5" fill="#B8F36B" opacity=".8"/>
+</g>
+<!-- Orbital rings -->
+<g transform="translate(900 610)" opacity=".22" stroke="#83DCCB" stroke-width="3">
+ <ellipse rx="205" ry="78" transform="rotate(28)"/><ellipse rx="205" ry="78" transform="rotate(-32)"/><ellipse rx="205" ry="78" transform="rotate(90)"/>
+ <circle r="15" fill="#B8F36B" stroke="none"/>
+</g>
+<!-- Small reaction formula accents -->
+<g fill="#A9EAD9" opacity=".48" font-family="monospace" font-size="30">
+ <text x="92" y="1020">H₂O</text><text x="470" y="900">C₆H₆</text><text x="1260" y="1020">NH₃</text><text x="1530" y="560">ΔG°</text>
+</g>
+<g fill="#B8F36B" opacity=".4"><circle cx="720" cy="210" r="4"/><circle cx="1050" cy="310" r="5"/><circle cx="1000" cy="930" r="4"/><circle cx="790" cy="820" r="3"/><circle cx="1120" cy="720" r="3"/></g>
+</svg>
