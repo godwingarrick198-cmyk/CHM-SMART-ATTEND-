@@ -32,7 +32,7 @@ export default function StudentDashboard() {
   function distanceMetres(lat1:number,lon1:number,lat2:number,lon2:number){const rad=(v:number)=>v*Math.PI/180;const dLat=rad(lat2-lat1),dLon=rad(lon2-lon1);const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;return 6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
   async function checkIn(sessionId: string) {
     setBusyId(sessionId);
-    setNotice('Finding your most accurate GPS location… Keep your phone still for a few seconds.');
+    setNotice('Requesting your phone's location… This can take up to 35 seconds.');
     if (!navigator.geolocation) {
       setNotice('Your browser does not support GPS location.');
       setBusyId('');
@@ -40,70 +40,51 @@ export default function StudentDashboard() {
     }
 
     type LocationFix = { latitude: number; longitude: number; accuracy: number; timestamp: number };
-    const getBestLocation = () => new Promise<LocationFix>((resolve, reject) => {
-      const fixes: LocationFix[] = [];
-      let watchId: number | null = null;
-      let settled = false;
-      const finish = () => {
-        if (settled) return;
-        settled = true;
-        if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-        window.clearTimeout(timer);
-        if (fixes.length === 0) {
-          reject(new Error('Your phone could not determine your location. Turn on Location/GPS, move somewhere with a clearer signal, and try again.'));
-          return;
-        }
-        fixes.sort((a, b) => a.accuracy - b.accuracy);
-        resolve(fixes[0]);
-      };
-      const timer = window.setTimeout(finish, 10000);
-      try {
-        watchId = navigator.geolocation.watchPosition(
-          position => {
-            const fix: LocationFix = {
-              latitude: position.coords.latitude,
-              longitude: position.coords.longitude,
-              accuracy: position.coords.accuracy,
-              timestamp: position.timestamp
-            };
-            if (Number.isFinite(fix.latitude) && Number.isFinite(fix.longitude) &&
-                Number.isFinite(fix.accuracy) && fix.accuracy > 0 &&
-                Date.now() - fix.timestamp < 15000) {
-              fixes.push(fix);
-            }
-            // Collect several fresh readings, then use the one with the smallest
-            // reported uncertainty. The database remains the authority on the geofence.
-            if (fixes.length >= 4) finish();
-          },
-          error => {
-            if (fixes.length > 0) finish();
-            else if (error.code === error.PERMISSION_DENIED) {
-              if (!settled) {
-                settled = true;
-                if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-                window.clearTimeout(timer);
-                reject(new Error('Location access was blocked. Allow location for chm-smart-attend.vercel.app in Chrome site settings, and make sure phone Location is turned on.'));
-              }
-            } else if (error.code === error.TIMEOUT && fixes.length === 0) {
-              if (!settled) {
-                settled = true;
-                if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-                window.clearTimeout(timer);
-                reject(new Error('Location lookup timed out. Turn on phone Location/GPS and try again.'));
-              }
-            }
-          },
-          { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-        );
-      } catch {
-        window.clearTimeout(timer);
-        reject(new Error('Could not start GPS location. Check your browser permissions and try again.'));
-      }
+    const locate = (highAccuracy: boolean, timeoutMs: number) => new Promise<LocationFix>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          const fix: LocationFix = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+            timestamp: position.timestamp
+          };
+          if (!Number.isFinite(fix.latitude) || !Number.isFinite(fix.longitude) ||
+              !Number.isFinite(fix.accuracy) || fix.accuracy <= 0 ||
+              Date.now() - fix.timestamp > 30000) {
+            reject(new Error('The phone returned an invalid or stale location. Please retry.'));
+            return;
+          }
+          resolve(fix);
+        },
+        error => {
+          const message = error.code === error.PERMISSION_DENIED
+            ? 'Location permission is blocked. Allow location for this site in Chrome settings.'
+            : error.code === error.TIMEOUT
+              ? 'GPS is taking too long to respond.'
+              : 'Your phone could not return a location fix. Check Location accuracy in Android settings and retry.';
+          reject(new Error(message));
+        },
+        { enableHighAccuracy: highAccuracy, timeout: timeoutMs, maximumAge: 10000 }
+      );
     });
+    const getBestLocation = async (): Promise<LocationFix> => {
+      try {
+        return await locate(true, 20000);
+      } catch (firstError) {
+        // Android sometimes cannot produce a satellite-grade fix indoors.
+        // Retry using the phone's fused/network location provider.
+        try {
+          return await locate(false, 15000);
+        } catch {
+          throw firstError;
+        }
+      }
+    };
 
     try {
       const bestFix = await getBestLocation();
-      setNotice(`GPS fix found (about ±${Math.round(bestFix.accuracy)} m). Verifying your classroom location…`);
+      setNotice(`Phone location received (±${Math.round(bestFix.accuracy)} m). Checking it against the administrator's saved zone…`);
       const { error } = await supabase.rpc('student_check_in', {
         p_session_id: sessionId,
         p_latitude: bestFix.latitude,
