@@ -107,7 +107,8 @@ export default function StudentDashboard() {
       const { error } = await supabase.rpc('student_check_in', {
         p_session_id: sessionId,
         p_latitude: bestFix.latitude,
-        p_longitude: bestFix.longitude
+        p_longitude: bestFix.longitude,
+        p_accuracy_m: bestFix.accuracy
       });
       if (error) throw error;
       setNotice(`Attendance recorded successfully. Used your best GPS reading (about ±${Math.round(bestFix.accuracy)} metres).`);
