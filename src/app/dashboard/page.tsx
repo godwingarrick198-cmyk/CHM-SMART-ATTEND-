@@ -51,9 +51,9 @@ export default function StudentDashboard() {
         if (watchId !== null) navigator.geolocation.clearWatch(watchId);
         window.clearTimeout(timer);
         if (error) reject(error);
-        else if (bestFix && bestFix.accuracy <= 100) resolve(bestFix);
+        else if (bestFix && bestFix.accuracy <= 500) resolve(bestFix);
         else reject(new Error(bestFix
-          ? `GPS accuracy is currently ±${Math.round(bestFix.accuracy)} m. We need 100 m or better. Move outdoors or to an open area and retry.`
+          ? `GPS accuracy is currently ±${Math.round(bestFix.accuracy)} m. Try again for a more precise reading, or move to a clearer view of the sky.`
           : 'Your phone could not return a GPS reading. Turn on Location and retry.'));
       };
       const timer = window.setTimeout(() => finish(), 30000);
@@ -70,7 +70,7 @@ export default function StudentDashboard() {
         validReadings += 1;
         if (!bestFix || fix.accuracy < bestFix.accuracy) bestFix = fix;
         setNotice(`Getting a stable GPS reading… best accuracy ±${Math.round(bestFix.accuracy)} m (${validReadings} readings).`);
-        if (validReadings >= 4 && bestFix.accuracy <= 100) finish();
+        if (validReadings >= 4 && bestFix.accuracy <= 500) finish();
       }, error => {
         const message = error.code === error.PERMISSION_DENIED
           ? 'Location permission is blocked. Allow location for this site in Chrome settings.'
