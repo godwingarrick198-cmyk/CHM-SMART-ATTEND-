@@ -41,35 +41,7 @@ export default function AdminSection(){
  async function invite(e:FormEvent){e.preventDefault();if(!prime)return;setBusy(true);const {data}=await db.auth.getSession();const r=await fetch('/api/admin/add-admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session?.access_token},body:JSON.stringify({email:adminEmail,level:adminLevel})});const d=await r.json();setNote(d.message??d.error??'Request failed.');setBusy(false);if(r.ok){setAdminEmail('');await load();}}
  async function deactivate(id:string){if(!prime||!confirm('Deactivate this level administrator?'))return;const {error}=await db.from('admin_users').update({active:false}).eq('id',id);setNote(error?.message??'Administrator deactivated.');if(!error)await load();}
  async function signOut(){await db.auth.signOut();location.replace('/admin');}
- function gps(){
-  if(!navigator.geolocation){setNote('This device/browser does not provide device location access.');return;}
-  setLat('');setLng('');setGpsAccuracy(null);
-  setNote('Finding your device location. Keep the device still; allow up to 30 seconds for a better GPS reading…');
-  type Fix={latitude:number;longitude:number;accuracy:number;timestamp:number};
-  const fixes:Fix[]=[];let watchId:number|null=null;let finished=false;
-  const finish=()=>{
-   if(finished)return;finished=true;
-   if(watchId!==null)navigator.geolocation.clearWatch(watchId);
-   window.clearTimeout(timer);
-   fixes.sort((x,y)=>x.accuracy-y.accuracy);
-   const best=fixes[0];
-   if(!best){setNote('Could not obtain a fresh device location. Turn on Location/GPS and try again outdoors or near a window.');return;}
-   if(best.accuracy>50){setNote('Device location is still too imprecise (±'+Math.round(best.accuracy)+' m). No point was saved. Move near a window or outdoors, or select the classroom manually on the map.');return;}
-   setLat(String(best.latitude));setLng(String(best.longitude));setGpsAccuracy(best.accuracy);
-   setNote('Device location locked: ±'+Math.round(best.accuracy)+' m. This device position is selected as the classroom point. Check the accuracy circle and adjust to the classroom centre if needed.');
-  };
-  const timer=window.setTimeout(finish,30000);
-  try{
-   watchId=navigator.geolocation.watchPosition(p=>{
-    const f:Fix={latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy,timestamp:p.timestamp};
-    if(Number.isFinite(f.latitude)&&Number.isFinite(f.longitude)&&Number.isFinite(f.accuracy)&&f.accuracy>0&&Date.now()-f.timestamp<10000)fixes.push(f);
-    if(fixes.length>=2&&Math.min(...fixes.map(x=>x.accuracy))<=25)finish();
-   },e=>{
-    if(e.code===1&&!finished){finished=true;if(watchId!==null)navigator.geolocation.clearWatch(watchId);window.clearTimeout(timer);setNote('Device location permission was denied. Allow location access for this site in your browser settings.');}
-    
-   },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
-  }catch{window.clearTimeout(timer);setNote('Could not start device location. Check this site’s location permission.');}
- }
+ function gps(){if(!navigator.geolocation){setNote('This device/browser does not provide location access.');return;}setNote('Requesting high-accuracy phone location…');navigator.geolocation.getCurrentPosition(p=>{setLat(String(p.coords.latitude));setLng(String(p.coords.longitude));setGpsAccuracy(p.coords.accuracy);setNote('Phone location captured. Accuracy estimate: '+Math.round(p.coords.accuracy)+' metres. You can fine-tune the point on the map.')},e=>setNote(e.code===1?'Location permission was denied. Allow location access in your browser settings.':e.code===3?'Location request timed out. Try again outdoors or near a window.':'Could not get the phone location. Try again.'),{enableHighAccuracy:true,timeout:30000,maximumAge:0});}
  if(loading)return <main className="dashboardShell"><div className="dashLoading">Loading administrator tools…</div></main>;
 
  function downloadCoursesPdf(level:number|'all'){
