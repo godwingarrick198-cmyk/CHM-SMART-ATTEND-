@@ -24,9 +24,9 @@ export default function StudentDashboard() {
       supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open').eq('is_open', true).order('starts_at'),
       supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open').order('ends_at'),
       supabase.from('attendance_records').select('id, checked_in_at, session_id, attendance_sessions(title, course_code)').eq('student_id', auth.user.id).order('checked_in_at', { ascending: false }).limit(1000),
-      supabase.from('final_attendance_results').select('attended,held,percentage,closure_id,semester_closures(academic_session,semester,closed_at)').eq('student_id',auth.user.id).order('closure_id',{ascending:false}).limit(1).maybeSingle()
+      supabase.from('final_attendance_results').select('attended,held,percentage,closure_id,semester_closures(academic_session,semester,closed_at)').eq('student_id',auth.user.id)
     ]);
-    setProfile(p as Profile | null); setSessions((s ?? []) as Session[]); setRecords((r ?? []) as unknown as RecordRow[]); setFinalResult(finals??null); setLoading(false);
+    setProfile(p as Profile | null); setSessions((s ?? []) as Session[]); setRecords((r ?? []) as unknown as RecordRow[]); setFinalResult(Array.isArray(finals)?[...finals].sort((a,b)=>Date.parse(b.semester_closures?.closed_at??'')-Date.parse(a.semester_closures?.closed_at??''))[0]??null:finals??null); setLoading(false);
   }
   useEffect(() => { void load(); const timer = window.setInterval(() => setNowMs(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   function distanceMetres(lat1:number,lon1:number,lat2:number,lon2:number){const rad=(v:number)=>v*Math.PI/180;const dLat=rad(lat2-lat1),dLon=rad(lon2-lon1);const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;return 6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
