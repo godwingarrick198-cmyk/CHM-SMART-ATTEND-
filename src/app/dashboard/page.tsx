@@ -15,20 +15,20 @@ export default function StudentDashboard() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [finalResult,setFinalResult]=useState<any|null>(null);
   const supabase = createClient();
-  async function load() {
-    setLoading(true);
+  async function load(showLoading = true) {
+    if (showLoading) setLoading(true);
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { window.location.replace('/'); return; }
-    const [{ data: p }, { data: s }, { data: allSessions }, { data: recordsData }, { data: finals }] = await Promise.all([
+    const [{ data: p, error: profileError }, { data: s, error: sessionsError }, { data: allSessions }, { data: recordsData }, { data: finals }] = await Promise.all([
       supabase.from('profiles').select('full_name, matric_no, email,level,approval_status').eq('id', auth.user.id).maybeSingle(),
       supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open').eq('is_open', true).order('starts_at'),
       supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open').order('ends_at'),
       supabase.from('attendance_records').select('id, checked_in_at, session_id, attendance_sessions(title, course_code)').eq('student_id', auth.user.id).order('checked_in_at', { ascending: false }).limit(1000),
       supabase.from('final_attendance_results').select('attended,held,percentage,closure_id,semester_closures(academic_session,semester,closed_at)').eq('student_id',auth.user.id)
     ]);
-    setProfile(p as Profile | null); setSessions((s ?? []) as Session[]); setCourseSessions((allSessions ?? []) as Session[]); setRecords((recordsData ?? []) as unknown as RecordRow[]); const finalRows = (finals ?? []) as unknown as any[]; setFinalResult(finalRows.length ? [...finalRows].sort((a,b)=>Date.parse(b.semester_closures?.closed_at??'')-Date.parse(a.semester_closures?.closed_at??''))[0] : null); setLoading(false);
+    setProfile(p as Profile | null); setSessions((s ?? []) as Session[]); if (profileError || sessionsError) setNotice('Could not load live sessions: ' + (profileError?.message || sessionsError?.message)); setCourseSessions((allSessions ?? []) as Session[]); setRecords((recordsData ?? []) as unknown as RecordRow[]); const finalRows = (finals ?? []) as unknown as any[]; setFinalResult(finalRows.length ? [...finalRows].sort((a,b)=>Date.parse(b.semester_closures?.closed_at??'')-Date.parse(a.semester_closures?.closed_at??''))[0] : null); setLoading(false);
   }
-  useEffect(() => { void load(); const timer = window.setInterval(() => setNowMs(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { void load(); const clock = window.setInterval(() => setNowMs(Date.now()), 1000); const refresh = window.setInterval(() => { if (document.visibilityState === 'visible') void load(false); }, 15000); const onFocus = () => { if (document.visibilityState === 'visible') void load(false); }; window.addEventListener('focus', onFocus); return () => { window.clearInterval(clock); window.clearInterval(refresh); window.removeEventListener('focus', onFocus); }; }, []);
   function distanceMetres(lat1:number,lon1:number,lat2:number,lon2:number){const rad=(v:number)=>v*Math.PI/180;const dLat=rad(lat2-lat1),dLon=rad(lon2-lon1);const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;return 6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
   async function checkIn(sessionId: string) {
     setBusyId(sessionId);
@@ -61,7 +61,7 @@ export default function StudentDashboard() {
         }
         resolve(best);
       };
-      const timer = window.setTimeout(finish, 15000);
+      const timer = window.setTimeout(finish, 30000);
       try {
         watchId = navigator.geolocation.watchPosition(
           position => {
@@ -76,7 +76,7 @@ export default function StudentDashboard() {
                 Date.now() - fix.timestamp < 10000) {
               fixes.push(fix);
             }
-            if (fixes.length >= 3 && Math.min(...fixes.map(item => item.accuracy)) <= 10) finish();
+            if (fixes.length >= 2 && Math.min(...fixes.map(item => item.accuracy)) <= 15) finish();
           },
           error => {
             if (error.code === error.PERMISSION_DENIED && !settled) {
@@ -84,11 +84,6 @@ export default function StudentDashboard() {
               if (watchId !== null) navigator.geolocation.clearWatch(watchId);
               window.clearTimeout(timer);
               reject(new Error('Device location permission was denied. Allow location for chm-smart-attend.vercel.app in Chrome site settings and turn on phone Location.'));
-            } else if (error.code === error.POSITION_UNAVAILABLE && fixes.length === 0 && !settled) {
-              settled = true;
-              if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-              window.clearTimeout(timer);
-              reject(new Error('Your device location is unavailable. Turn on Location/GPS and retry.'));
             }
           },
           { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
