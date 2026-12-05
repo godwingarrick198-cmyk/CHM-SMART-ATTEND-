@@ -87,3 +87,34 @@
 }
 .shell>* ,.dashboardShell>*{position:relative;z-index:1}
 @media(prefers-reduced-motion:reduce){.shell::before,.dashboardShell::before{background-attachment:scroll}}
+
+
+/* Premium 3D chemistry artwork — decorative only, never changes dashboard layout */
+.shell::before,.dashboardShell::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  opacity:.34;
+  background-image:url('/chemistry-3d.svg');
+  background-repeat:no-repeat;
+  background-position:center center;
+  background-size:cover;
+}
+.shell,.dashboardShell{isolation:isolate;position:relative}
+.shell>*,.dashboardShell>*{position:relative;z-index:1}
+@media(max-width:720px){
+  .shell::before,.dashboardShell::before{
+    background-size:auto 100%;
+    background-position:center top;
+    opacity:.22;
+  }
+}
+@media(max-width:420px){
+  .shell::before,.dashboardShell::before{
+    background-size:auto 82%;
+    background-position:center 8%;
+    opacity:.17;
+  }
+}
