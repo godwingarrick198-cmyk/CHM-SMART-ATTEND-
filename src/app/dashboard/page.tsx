@@ -40,51 +40,50 @@ export default function StudentDashboard() {
     }
 
     type LocationFix = { latitude: number; longitude: number; accuracy: number; timestamp: number };
-    const locate = (highAccuracy: boolean, timeoutMs: number) => new Promise<LocationFix>((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(
-        position => {
-          const fix: LocationFix = {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy,
-            timestamp: position.timestamp
-          };
-          if (!Number.isFinite(fix.latitude) || !Number.isFinite(fix.longitude) ||
-              !Number.isFinite(fix.accuracy) || fix.accuracy <= 0 ||
-              Date.now() - fix.timestamp > 30000) {
-            reject(new Error('The phone returned an invalid or stale location. Please retry.'));
-            return;
-          }
-          resolve(fix);
-        },
-        error => {
-          const message = error.code === error.PERMISSION_DENIED
-            ? 'Location permission is blocked. Allow location for this site in Chrome settings.'
-            : error.code === error.TIMEOUT
-              ? 'GPS is taking too long to respond.'
-              : 'Your phone could not return a location fix. Check Location accuracy in Android settings and retry.';
-          reject(new Error(message));
-        },
-        { enableHighAccuracy: highAccuracy, timeout: timeoutMs, maximumAge: 10000 }
-      );
+    const getBestLocation = () => new Promise<LocationFix>((resolve, reject) => {
+      let bestFix: LocationFix | null = null;
+      let validReadings = 0;
+      let watchId: number | null = null;
+      let finished = false;
+      const finish = (error?: Error) => {
+        if (finished) return;
+        finished = true;
+        if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+        window.clearTimeout(timer);
+        if (error) reject(error);
+        else if (bestFix && bestFix.accuracy <= 100) resolve(bestFix);
+        else reject(new Error(bestFix
+          ? `GPS accuracy is currently ±${Math.round(bestFix.accuracy)} m. We need 100 m or better. Move outdoors or to an open area and retry.`
+          : 'Your phone could not return a GPS reading. Turn on Location and retry.'));
+      };
+      const timer = window.setTimeout(() => finish(), 30000);
+      watchId = navigator.geolocation.watchPosition(position => {
+        const fix: LocationFix = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          timestamp: position.timestamp
+        };
+        if (!Number.isFinite(fix.latitude) || !Number.isFinite(fix.longitude) ||
+            !Number.isFinite(fix.accuracy) || fix.accuracy <= 0 ||
+            Date.now() - fix.timestamp > 30000) return;
+        validReadings += 1;
+        if (!bestFix || fix.accuracy < bestFix.accuracy) bestFix = fix;
+        setNotice(`Getting a stable GPS reading… best accuracy ±${Math.round(bestFix.accuracy)} m (${validReadings} readings).`);
+        if (validReadings >= 4 && bestFix.accuracy <= 100) finish();
+      }, error => {
+        const message = error.code === error.PERMISSION_DENIED
+          ? 'Location permission is blocked. Allow location for this site in Chrome settings.'
+          : error.code === error.TIMEOUT
+            ? 'GPS is taking too long to respond.'
+            : 'Your phone could not return a location fix. Check Location settings and retry.';
+        finish(new Error(message));
+      }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
     });
-    const getBestLocation = async (): Promise<LocationFix> => {
-      try {
-        return await locate(true, 20000);
-      } catch (firstError) {
-        // Android sometimes cannot produce a satellite-grade fix indoors.
-        // Retry using the phone's fused/network location provider.
-        try {
-          return await locate(false, 15000);
-        } catch {
-          throw firstError;
-        }
-      }
-    };
 
     try {
       const bestFix = await getBestLocation();
-      setNotice(`Phone location received (±${Math.round(bestFix.accuracy)} m). Checking it against the administrator's saved zone…`);
+      setNotice(`GPS reading received (±${Math.round(bestFix.accuracy)} m). Checking the classroom zone…`);
       const { error } = await supabase.rpc('student_check_in', {
         p_session_id: sessionId,
         p_latitude: bestFix.latitude,
@@ -92,7 +91,7 @@ export default function StudentDashboard() {
         p_accuracy_m: bestFix.accuracy
       });
       if (error) throw error;
-      setNotice(`Attendance recorded successfully. Used your best GPS reading (about ±${Math.round(bestFix.accuracy)} metres).`);
+      setNotice(`Attendance recorded successfully. Best GPS accuracy: ±${Math.round(bestFix.accuracy)} m.`);
       await load();
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'Check-in failed.');
