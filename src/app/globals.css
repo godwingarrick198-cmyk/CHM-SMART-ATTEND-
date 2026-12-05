@@ -78,43 +78,36 @@
 
 .adminPageNav{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 28px}.adminPageNav a,.adminQuickLinks a{display:inline-flex;padding:11px 14px;border:1px solid var(--line,#ddd);border-radius:12px;text-decoration:none;color:inherit;font-weight:600}.adminPageNav a.active{background:#102d28;color:#fff;border-color:#102d28}.adminQuickLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:22px}.adminQuickLinks a{justify-content:space-between}@media(max-width:600px){.adminPageNav a{font-size:13px;padding:9px 10px}}
 
-/* Subtle chemistry line-art texture across student and administrator portals */
-.shell,.dashboardShell{isolation:isolate;position:relative}
+/* Animated chemistry atom background: fixed to the viewport, not the page content. */
+html,body{overflow-x:clip}
+.shell,.dashboardShell{isolation:isolate;position:relative;overflow-x:clip}
 .shell::before,.dashboardShell::before{
- content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.13;
- background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='440' height='360' viewBox='0 0 440 360' fill='none' stroke='%23b8f36b' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg opacity='.9'%3E%3Cpath d='M48 68 78 51 108 68 108 102 78 119 48 102Z M78 51V24 M108 68l25-14 M48 102 25 116'/%3E%3Ccircle cx='78' cy='24' r='4'/%3E%3Cpath d='m250 48 28-16 28 16v32l-28 16-28-16Z M278 32V12 M306 48l23-13 M250 80l-24 13'/%3E%3Cpath d='M70 240h34m-17-17v34 M87 223l17 17-17 17'/%3E%3Cpath d='m190 190 30-17 30 17v34l-30 17-30-17Z M220 173v-24 M250 190h25'/%3E%3Ccircle cx='220' cy='149' r='4'/%3E%3Cpath d='M345 245c0-13 10-23 23-23s23 10 23 23-10 23-23 23-23-10-23-23Z M368 222v-19m-23 42h-20'/%3E%3Cpath d='M35 300h48m-24-24v48m-14-34 28 20m0-20-28 20'/%3E%3Ctext x='130' y='305' fill='%23b8f36b' stroke='none' font-family='monospace' font-size='13'%3EH%E2%82%82O%3C/text%3E%3Ctext x='300' y='145' fill='%23b8f36b' stroke='none' font-family='monospace' font-size='13'%3EC%20%3D%20O%3C/text%3E%3Ctext x='120' y='160' fill='%23b8f36b' stroke='none' font-family='monospace' font-size='12'%3ENa%2B%20%2B%20Cl%E2%88%92%3C/text%3E%3C/g%3E%3C/svg%3E");
- background-size:440px 360px;background-repeat:repeat;
+ content:"";
+ position:fixed;
+ inset:0;
+ z-index:0;
+ pointer-events:none;
+ background-image:url('/atom-orbit.svg');
+ background-repeat:no-repeat;
+ background-position:center center;
+ background-size:auto 100vh;
+ opacity:.28;
 }
-.shell>* ,.dashboardShell>*{position:relative;z-index:1}
-@media(prefers-reduced-motion:reduce){.shell::before,.dashboardShell::before{background-attachment:scroll}}
-
-
-/* Premium 3D chemistry artwork — decorative only, never changes dashboard layout */
-.shell::before,.dashboardShell::before{
-  content:"";
-  position:fixed;
-  inset:0;
-  z-index:0;
-  pointer-events:none;
-  opacity:.34;
-  background-image:url('/chemistry-3d.svg');
-  background-repeat:no-repeat;
-  background-position:center center;
-  background-size:cover;
-}
-.shell,.dashboardShell{isolation:isolate;position:relative}
 .shell>*,.dashboardShell>*{position:relative;z-index:1}
 @media(max-width:720px){
-  .shell::before,.dashboardShell::before{
-    background-size:auto 100%;
-    background-position:center top;
-    opacity:.22;
-  }
+ .shell::before,.dashboardShell::before{
+  background-size:auto 78vh;
+  background-position:center 8vh;
+  opacity:.22;
+ }
 }
 @media(max-width:420px){
-  .shell::before,.dashboardShell::before{
-    background-size:auto 82%;
-    background-position:center 8%;
-    opacity:.17;
-  }
+ .shell::before,.dashboardShell::before{
+  background-size:auto 68vh;
+  background-position:center 9vh;
+  opacity:.19;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .shell::before,.dashboardShell::before{opacity:.12}
 }
