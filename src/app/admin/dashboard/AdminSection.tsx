@@ -41,7 +41,33 @@ export default function AdminSection(){
  async function invite(e:FormEvent){e.preventDefault();if(!prime)return;setBusy(true);const {data}=await db.auth.getSession();const r=await fetch('/api/admin/add-admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session?.access_token},body:JSON.stringify({email:adminEmail,level:adminLevel})});const d=await r.json();setNote(d.message??d.error??'Request failed.');setBusy(false);if(r.ok){setAdminEmail('');await load();}}
  async function deactivate(id:string){if(!prime||!confirm('Deactivate this level administrator?'))return;const {error}=await db.from('admin_users').update({active:false}).eq('id',id);setNote(error?.message??'Administrator deactivated.');if(!error)await load();}
  async function signOut(){await db.auth.signOut();location.replace('/admin');}
- function gps(){if(!navigator.geolocation){setNote('This device/browser does not provide location access.');return;}setNote('Requesting high-accuracy phone location…');navigator.geolocation.getCurrentPosition(p=>{setLat(String(p.coords.latitude));setLng(String(p.coords.longitude));setGpsAccuracy(p.coords.accuracy);setNote('Phone location captured. Accuracy estimate: '+Math.round(p.coords.accuracy)+' metres. You can fine-tune the point on the map.')},e=>setNote(e.code===1?'Location permission was denied. Allow location access in your browser settings.':e.code===3?'Location request timed out. Try again outdoors or near a window.':'Could not get the phone location. Try again.'),{enableHighAccuracy:true,timeout:30000,maximumAge:0});}
+ function gps(){
+  if(!navigator.geolocation){setNote('This device/browser does not provide location access.');return;}
+  setNote('Improving phone GPS accuracy… Keep the device still for a few seconds.');
+  type Fix={lat:number;lng:number;accuracy:number;timestamp:number};
+  let watchId:number|null=null,settled=false;
+  const fixes:Fix[]=[];
+  const finish=()=>{
+   if(settled)return;settled=true;
+   if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+   window.clearTimeout(timer);
+   if(!fixes.length){setNote('The phone did not return a GPS reading. Check browser location permission and Android Location Accuracy, then retry or choose the point manually on the map.');return;}
+   fixes.sort((a,b)=>a.accuracy-b.accuracy);
+   const best=fixes[0];setLat(String(best.lat));setLng(String(best.lng));setGpsAccuracy(best.accuracy);
+   setNote('Best phone GPS reading selected (±'+Math.round(best.accuracy)+' m). Check the pin on the map and adjust it to the exact classroom centre if needed.');
+  };
+  const timer=window.setTimeout(finish,20000);
+  try{
+   watchId=navigator.geolocation.watchPosition(p=>{
+    const f:Fix={lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy,timestamp:p.timestamp};
+    if(Number.isFinite(f.lat)&&Number.isFinite(f.lng)&&Number.isFinite(f.accuracy)&&f.accuracy>0&&Date.now()-f.timestamp<30000)fixes.push(f);
+    if(fixes.length>=4)finish();
+   },e=>{
+    if(fixes.length){finish();return;}
+    if(e.code===e.PERMISSION_DENIED){settled=true;if(watchId!==null)navigator.geolocation.clearWatch(watchId);window.clearTimeout(timer);setNote('Location permission was denied. Allow location access for this site in Chrome settings.');}
+   },{enableHighAccuracy:true,timeout:25000,maximumAge:0});
+  }catch{window.clearTimeout(timer);setNote('Could not start phone GPS. Check browser permissions or select the classroom point manually.');}
+ }
  if(loading)return <main className="dashboardShell"><div className="dashLoading">Loading administrator tools…</div></main>;
 
  function downloadCoursesPdf(level:number|'all'){
