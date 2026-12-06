@@ -2,11 +2,14 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 type Profile = { full_name: string; matric_no: string; email: string; level:number; approval_status:string };
-type Session = { id: string; title: string; course_code: string; course_id:string; level:number; starts_at: string; ends_at: string; is_open: boolean; latitude:number|null; longitude:number|null; radius_m:number|null };
+type Session = { id: string; title: string; course_code: string; course_id:string; level:number; starts_at: string; ends_at: string; is_open: boolean };
+type Challenge = { challenge_id:string; session_id:string; course_code:string; session_title:string; started_at:string; expires_at:string; has_attempt:boolean; already_checked_in:boolean };
 type RecordRow = { id: string; checked_in_at: string; session_id: string; attendance_sessions?: { title: string; course_code: string } | null };
 export default function StudentDashboard() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [challenges,setChallenges] = useState<Challenge[]>([]);
+  const [keywordInputs,setKeywordInputs] = useState<Record<string,string>>({});
   const [courseSessions, setCourseSessions] = useState<Session[]>([]);
   const [records, setRecords] = useState<RecordRow[]>([]);
   const [notice, setNotice] = useState('');
@@ -19,55 +22,18 @@ export default function StudentDashboard() {
     if (showLoading) setLoading(true);
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { window.location.replace('/'); return; }
-    const [{ data: p, error: profileError }, { data: s, error: sessionsError }, { data: allSessions }, { data: recordsData }, { data: finals }] = await Promise.all([
+    const [{ data: p, error: profileError }, { data: s, error: sessionsError }, { data: allSessions }, { data: recordsData }, { data: finals }, { data: challengeData, error: challengeError }] = await Promise.all([
       supabase.from('profiles').select('full_name, matric_no, email,level,approval_status').eq('id', auth.user.id).maybeSingle(),
-      supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open,latitude,longitude,radius_m').eq('is_open', true).order('starts_at'),
+      supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open').eq('is_open', true).order('starts_at'),
       supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open,latitude,longitude,radius_m').order('ends_at'),
       supabase.from('attendance_records').select('id, checked_in_at, session_id, attendance_sessions(title, course_code)').eq('student_id', auth.user.id).order('checked_in_at', { ascending: false }).limit(1000),
-      supabase.from('final_attendance_results').select('attended,held,percentage,closure_id,semester_closures(academic_session,semester,closed_at)').eq('student_id',auth.user.id)
+      supabase.from('final_attendance_results').select('attended,held,percentage,closure_id,semester_closures(academic_session,semester,closed_at)').eq('student_id',auth.user.id),
+      supabase.rpc('student_active_attendance_challenges')
     ]);
-    setProfile(p as Profile | null); setSessions((s ?? []) as Session[]); if (profileError || sessionsError) setNotice('Could not load live sessions: ' + (profileError?.message || sessionsError?.message)); setCourseSessions((allSessions ?? []) as Session[]); setRecords((recordsData ?? []) as unknown as RecordRow[]); const finalRows = (finals ?? []) as unknown as any[]; setFinalResult(finalRows.length ? [...finalRows].sort((a,b)=>Date.parse(b.semester_closures?.closed_at??'')-Date.parse(a.semester_closures?.closed_at??''))[0] : null); setLoading(false);
+    setProfile(p as Profile | null); setSessions((s ?? []) as Session[]); if (profileError || sessionsError || challengeError) setNotice('Could not load attendance: ' + (profileError?.message || sessionsError?.message || challengeError?.message)); setCourseSessions((allSessions ?? []) as Session[]); setRecords((recordsData ?? []) as unknown as RecordRow[]); setChallenges((challengeData ?? []) as Challenge[]); const finalRows = (finals ?? []) as unknown as any[]; setFinalResult(finalRows.length ? [...finalRows].sort((a,b)=>Date.parse(b.semester_closures?.closed_at??'')-Date.parse(a.semester_closures?.closed_at??''))[0] : null); setLoading(false);
   }
   useEffect(() => { void load(); const clock = window.setInterval(() => setNowMs(Date.now()), 1000); const refresh = window.setInterval(() => { if (document.visibilityState === 'visible') void load(false); }, 15000); const onFocus = () => { if (document.visibilityState === 'visible') void load(false); }; window.addEventListener('focus', onFocus); return () => { window.clearInterval(clock); window.clearInterval(refresh); window.removeEventListener('focus', onFocus); }; }, []);
-  function distanceMetres(lat1:number,lon1:number,lat2:number,lon2:number){const rad=(v:number)=>v*Math.PI/180;const dLat=rad(lat2-lat1),dLon=rad(lon2-lon1);const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;return 6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
-  async function checkIn(sessionId: string) {
-    setBusyId(sessionId);
-    setNotice('Requesting a fresh location…');
-    if (!navigator.geolocation) {
-      setNotice('Your browser does not support location services.');
-      setBusyId('');
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(async position => {
-      try {
-        const { error } = await supabase.rpc('student_check_in', {
-          p_session_id: sessionId,
-          p_latitude: position.coords.latitude,
-          p_longitude: position.coords.longitude,
-          p_accuracy_m: position.coords.accuracy
-        });
-        if (error) throw error;
-        setNotice('Attendance recorded successfully.');
-        await load(false);
-      } catch (e) {
-        const message = e instanceof Error ? e.message : 'Check-in could not be completed. Please try again.';
-        setNotice(message);
-      } finally {
-        setBusyId('');
-      }
-    }, error => {
-      const message = error.code === error.PERMISSION_DENIED
-        ? 'Location permission is blocked. Allow location for this site in your browser settings.'
-        : error.code === error.POSITION_UNAVAILABLE
-          ? 'Your phone could not determine its location. Turn on Location and try again.'
-          : error.code === error.TIMEOUT
-            ? 'Location lookup timed out. Please try again.'
-            : 'Could not get your location. Turn on Location and try again.';
-      setNotice(message);
-      setBusyId('');
-    }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
-  }
+  async function submitKeyword(challengeId:string) { const keyword=keywordInputs[challengeId]??''; if(!keyword.trim()){setNotice('Enter the keyword announced in class.');return;} setBusyId(challengeId);setNotice('Submitting your one attempt…'); try { const {data,error}=await supabase.rpc('student_submit_attendance_keyword',{p_challenge_id:challengeId,p_keyword:keyword}); if(error)throw error; setNotice(data?.message??'Attendance request processed.');setKeywordInputs(v=>({...v,[challengeId]:''}));await load(false); } catch(e) {setNotice(e instanceof Error?e.message:'Could not submit keyword.');} finally {setBusyId('');} }
     async function signOut() { await supabase.auth.signOut(); window.location.replace('/'); }
   if (loading) return <main className="dashboardShell"><div className="dashLoading">Loading your student portal…</div></main>;
   return <main className="dashboardShell">
@@ -76,12 +42,12 @@ export default function StudentDashboard() {
       {!profile && <div className="dashNotice">Your student profile has not been created yet. Please contact the administrator.</div>}{profile&&<div className="dashNotice">{profile.level} Level · {profile.approval_status==='approved'?'Approved registration':'Registration pending approval'}</div>}
       {notice && <div className="dashNotice" role="status">{notice}</div>}
       <div className="statsGrid"><article className="statCard"><span>MATRIC NUMBER</span><strong>{profile?.matric_no ?? 'Not available'}</strong><small>{profile?.level} Level · Registered student ID</small></article><article className="statCard"><span>CLASSES ATTENDED</span><strong>{records.length}</strong><small>Recorded check-ins</small></article><article className="statCard"><span>FINAL ATTENDANCE</span><strong>{finalResult?String(finalResult.percentage)+'%':'Not released'}</strong><small>{finalResult?String(finalResult.attended)+' of '+String(finalResult.held)+' eligible sessions · '+finalResult.semester_closures?.academic_session+' '+finalResult.semester_closures?.semester:'Your final percentage appears after the Prime Admin closes the semester.'}</small></article></div>
-      <section className="dashSection"><div className="sectionHeading"><div><span>COURSE BREAKDOWN</span><h2>Attendance by course code</h2></div></div><div className="emptyState">Course percentages are hidden during the semester. Your finalized overall percentage is shown above after closure.</div></section>\n      <section className="dashSection"><div className="sectionHeading"><div><span>01 / LIVE SESSIONS</span><h2>Available check-ins</h2></div><button className="dashGhost" onClick={() => void load()}>Refresh ↻</button></div>
-        {sessions.length === 0 ? <div className="emptyState"><span>◎</span><strong>No open attendance sessions</strong><p>When your level administrator opens a session, it will appear here.</p></div> : <div className="sessionGrid">{sessions.filter(s=>s.level===profile?.level).map(s => { const alreadyCheckedIn = records.some(row => row.session_id === s.id); const notStarted = nowMs < new Date(s.starts_at).getTime(); return <article className="sessionCard" key={s.id}><div className="liveTag"><i/> SESSION OPEN</div><h3>{s.course_code} · {s.title}</h3><p>{new Date(s.starts_at).toLocaleString()} – {new Date(s.ends_at).toLocaleTimeString()}</p><button className="dashPrimary" disabled={!!busyId || !profile || alreadyCheckedIn || notStarted} onClick={() => void checkIn(s.id)}>{alreadyCheckedIn ? 'Already checked in ✓' : busyId === s.id ? 'Checking location…' : notStarted ? `Opens at ${new Date(s.starts_at).toLocaleString()}` : 'Check in with GPS ↗'}</button></article>; })}</div>}
-      </section>
-      <section className="dashSection"><div className="sectionHeading"><div><span>02 / YOUR RECORDS</span><h2>Recent attendance</h2></div></div>
+      <section className="dashSection"><div className="sectionHeading"><div><span>COURSE BREAKDOWN</span><h2>Attendance by course code</h2></div></div><div className="emptyState">Course percentages are hidden during the semester. Your finalized overall percentage is shown above after closure.</div></section>
+      <section className="dashSection"><div className="sectionHeading"><div><span>01 / LIVE KEYWORD CHALLENGES</span><h2>Available check-ins</h2></div><button className="dashGhost" onClick={() => void load()}>Refresh ↻</button></div>
+{challenges.length===0?<div className="emptyState"><strong>No active keyword challenge</strong><p>Your level administrator will announce a keyword during class.</p></div>:<div className="sessionGrid">{challenges.map(c=>{const remaining=Math.max(0,Math.ceil((new Date(c.expires_at).getTime()-nowMs)/1000));return <article className="sessionCard" key={c.challenge_id}><div className="liveTag"><i/> CHALLENGE LIVE</div><h3>{c.course_code} · {c.session_title}</h3><p>Time remaining: {remaining}s</p>{c.already_checked_in?<div className="dashNotice">Attendance recorded ✓</div>:c.has_attempt?<div className="dashNotice">Your one attempt has been used.</div>:<form onSubmit={e=>{e.preventDefault();void submitKeyword(c.challenge_id);}}><label>Class keyword<input value={keywordInputs[c.challenge_id]??""} onChange={e=>setKeywordInputs(v=>({...v,[c.challenge_id]:e.target.value}))} autoCapitalize="none" autoComplete="off" /></label><button className="dashPrimary" disabled={!!busyId||remaining===0}>{busyId===c.challenge_id?"Submitting…":"Submit keyword"}</button></form>}</article>;})}</div>}
+</section><section className="dashSection"><div className="sectionHeading"><div><span>02 / YOUR RECORDS</span><h2>Recent attendance</h2></div></div>
         {records.length === 0 ? <div className="emptyState"><span>◌</span><strong>No attendance records yet</strong><p>Your successful check-ins will appear here.</p></div> : <div className="recordList">{records.map(row => <div className="recordRow" key={row.id}><span className="recordCheck">✓</span><div><strong>{row.attendance_sessions?.course_code ?? 'COURSE'} · {row.attendance_sessions?.title ?? 'CHM class session'}</strong><small>{new Date(row.checked_in_at).toLocaleString()}</small></div><span className="recordStatus">RECORDED</span></div>)}</div>}
-      </section><div className="privacyNote">GPS check-ins are validated against the department's configured class location and radius. Keep location services enabled during attendance.</div>
+      </section><div className="privacyNote">Attendance is verified by a live, time-limited classroom keyword challenge.</div>
     </section><footer className="dashFooter">CHM SMART ATTEND <span>© {new Date().getFullYear()}</span></footer>
   </main>;
 }
