@@ -25,7 +25,7 @@ export default function StudentDashboard() {
     const [{ data: p, error: profileError }, { data: s, error: sessionsError }, { data: allSessions }, { data: recordsData }, { data: finals }, { data: challengeData, error: challengeError }] = await Promise.all([
       supabase.from('profiles').select('full_name, matric_no, email,level,approval_status').eq('id', auth.user.id).maybeSingle(),
       supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open').eq('is_open', true).order('starts_at'),
-      supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open,latitude,longitude,radius_m').order('ends_at'),
+      supabase.from('attendance_sessions').select('id,title,course_code,course_id,level,starts_at,ends_at,is_open').order('ends_at'),
       supabase.from('attendance_records').select('id, checked_in_at, session_id, attendance_sessions(title, course_code)').eq('student_id', auth.user.id).order('checked_in_at', { ascending: false }).limit(1000),
       supabase.from('final_attendance_results').select('attended,held,percentage,closure_id,semester_closures(academic_session,semester,closed_at)').eq('student_id',auth.user.id),
       supabase.rpc('student_active_attendance_challenges')
