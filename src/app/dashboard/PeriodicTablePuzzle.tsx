@@ -20,7 +20,7 @@ export default function PeriodicTablePuzzle(){
  }
  function reset(){setPlaced({});setSelected(null);setMoves(0);setMessage("Puzzle reset. Tap an element tile, then its place.");}
  return <section className="dashSection"><div className="sectionHeading"><div><span>03 / CHEMISTRY ARCADE</span><h2>Periodic Table Puzzle</h2></div><button className="dashGhost" onClick={reset}>Restart ↻</button></div>
- <div className="ptp"><header><div><strong>Build the table</strong><p>Pick an element, then tap its correct position. Drag tiles on a computer, too.</p></div><b>{Object.keys(placed).length}<small> / 20 placed</small></b></header>
+ <div className="ptp"><header><div><strong>Build the table</strong><p>Tap an element tile, then tap its correct position on the table.</p></div><b>{Object.keys(placed).length}<small> / 20 placed</small></b></header>
  <div className="ptp-progress"><i style={{width:(Object.keys(placed).length*5)+"%"}}/></div>
  <div className="ptp-status" role="status">{Object.keys(placed).length===20?"Table complete! You placed all 20 elements.":message}<span>Moves: {moves}</span></div>
  <div className="ptp-board">{Array.from({length:4},(_,r)=>Array.from({length:18},(_,c)=>{const p=r+1,g=c+1,k=p+"-"+g,e=placed[k],target=all.find(x=>x.p===p&&x.g===g);return <button key={k} className={"ptp-cell "+(e?"filled":target?"target":"gap")} disabled={!target||!!e} onClick={()=>put(p,g)} aria-label={"Period "+p+", group "+g}>{e?<><small>{e.n}</small><b>{e.s}</b></>:target?<><small>{target.n}</small><b>＋</b></>:""}</button>}))}</div>
