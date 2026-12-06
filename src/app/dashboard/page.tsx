@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import PeriodicTablePuzzle from './PeriodicTablePuzzle';
 type Profile = { full_name: string; matric_no: string; email: string; level:number; approval_status:string };
 type Session = { id: string; title: string; course_code: string; course_id:string; level:number; starts_at: string; ends_at: string; is_open: boolean };
 type Challenge = { challenge_id:string; session_id:string; course_code:string; session_title:string; started_at:string; expires_at:string; has_attempt:boolean; already_checked_in:boolean };
@@ -47,7 +48,7 @@ export default function StudentDashboard() {
 {challenges.length===0?<div className="emptyState"><strong>No active keyword challenge</strong><p>Your level administrator will announce a keyword during class.</p></div>:<div className="sessionGrid">{challenges.map(c=>{const remaining=Math.max(0,Math.ceil((new Date(c.expires_at).getTime()-nowMs)/1000));return <article className="sessionCard" key={c.challenge_id}><div className="liveTag"><i/> CHALLENGE LIVE</div><h3>{c.course_code} · {c.session_title}</h3><p>Time remaining: {remaining}s</p>{c.already_checked_in?<div className="dashNotice">Attendance recorded ✓</div>:c.has_attempt?<div className="dashNotice">You have used all 3 attempts.</div>:<form onSubmit={e=>{e.preventDefault();void submitKeyword(c.challenge_id);}}><label>Class keyword<input value={keywordInputs[c.challenge_id]??""} onChange={e=>setKeywordInputs(v=>({...v,[c.challenge_id]:e.target.value}))} autoCapitalize="none" autoComplete="off" /></label><button className="dashPrimary" disabled={!!busyId||remaining===0}>{busyId===c.challenge_id?"Submitting…":"Submit keyword"}</button></form>}</article>;})}</div>}
 </section><section className="dashSection"><div className="sectionHeading"><div><span>02 / YOUR RECORDS</span><h2>Recent attendance</h2></div></div>
         {records.length === 0 ? <div className="emptyState"><span>◌</span><strong>No attendance records yet</strong><p>Your successful check-ins will appear here.</p></div> : <div className="recordList">{records.map(row => <div className="recordRow" key={row.id}><span className="recordCheck">✓</span><div><strong>{row.attendance_sessions?.course_code ?? 'COURSE'} · {row.attendance_sessions?.title ?? 'CHM class session'}</strong><small>{new Date(row.checked_in_at).toLocaleString()}</small></div><span className="recordStatus">RECORDED</span></div>)}</div>}
-      </section><div className="privacyNote">Attendance is verified by a live, time-limited classroom keyword challenge.</div>
+      </section><PeriodicTablePuzzle /><div className="privacyNote">Attendance is verified by a live, time-limited classroom keyword challenge.</div>
     </section><footer className="dashFooter">CHM SMART ATTEND <span>© {new Date().getFullYear()}</span></footer>
   </main>;
 }
