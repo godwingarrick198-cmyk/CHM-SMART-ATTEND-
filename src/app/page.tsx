@@ -56,7 +56,7 @@ export default function Home() {
     <main className="shell">
       <div className="ambient ambientOne" /><div className="ambient ambientTwo" />
       <header className="topbar">
-        <a className="brand" href="/" aria-label="CHM Smart Attend home"><span className="brandMark">CHM</span><span className="brandWords"><strong>SMART ATTEND</strong><small>CHEMISTRY DEPARTMENT</small></span></a>
+        <a className="brand" href="/" aria-label="CHM Smart Attend home"><span className="brandMark" aria-hidden="true"><svg viewBox="0 0 48 48" role="img"><path d="M24 4 41.3 14v20L24 44 6.7 34V14Z" fill="none" stroke="currentColor" strokeWidth="2.2"/><path d="M24 10.5 35.7 17.25v13.5L24 37.5 12.3 30.75v-13.5Z" fill="none" stroke="currentColor" strokeWidth="1.1" opacity=".55"/><circle cx="24" cy="24" r="4.2" fill="currentColor"/><path d="M24 19.8v-6.5m0 20.9v-6.5m-4.2-3.7h-6.5m20.9 0h-6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg></span><span className="brandWords"><strong>SMART ATTEND</strong><small>CHEMISTRY DEPARTMENT</small></span></a>
         <span className="secureBadge"><span className="statusDot" /> GPS-VERIFIED ATTENDANCE</span>
       </header>
       <section className="heroGrid">
@@ -72,7 +72,7 @@ export default function Home() {
           <div className="heroFoot"><span className="miniShield">✓</span> Built for the CHM classroom · Mobile friendly</div>
         </div>
         <section className="authCard" aria-labelledby="auth-heading">
-          <div className="cardTop"><div className="cardIcon">C<span>+</span></div><div><p className="overline">STUDENT PORTAL</p><h2 id="auth-heading">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2></div></div>
+          <div className="cardTop"><div className="cardIcon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 4 41.3 14v20L24 44 6.7 34V14Z" fill="none" stroke="currentColor" strokeWidth="2.5"/><circle cx="24" cy="24" r="5" fill="currentColor"/><path d="M24 19v-6m0 22v-6m-5-5h-6m22 0h-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg></div><div><p className="overline">STUDENT PORTAL</p><h2 id="auth-heading">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2></div></div>
           <div className="tabs" role="tablist" aria-label="Account options">
             <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'tab active' : 'tab'} onClick={() => { setMode('login'); setNotice(''); }}>Log in</button>
             <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'tab active' : 'tab'} onClick={() => { setMode('signup'); setNotice(''); }}>Create account</button>
